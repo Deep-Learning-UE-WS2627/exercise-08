@@ -1,7 +1,9 @@
 import bz2
+import gzip
+import re
+from collections import Counter
 
 import numpy as np
-from sklearn.feature_extraction.text import CountVectorizer
 from sklearn.metrics import precision_score, recall_score, f1_score
 import torch
 from torch import nn
@@ -30,30 +32,75 @@ test_labels, test_texts = get_labels_and_texts('data/test.ft.txt.bz2')
 # test_labels = variable[0]
 # test_texts = variable[1]
 
-vectorizer = CountVectorizer(max_features=5000)
-vectorizer.fit(train_texts)
+def tokenize(text):
+    return re.findall(r"[\w']+", text.lower())
 
-train_texts_vec = vectorizer.transform(train_texts)
-test_texts_vec = vectorizer.transform(test_texts)
 
-x_train = train_texts_vec
+tokenized_train = [tokenize(text) for text in train_texts]
+word_counts = Counter(word for words in tokenized_train for word in words)
+word_index = {
+    word: idx
+    for idx, (word, _) in enumerate(word_counts.most_common(), start=1)
+}
+vocab_size = len(word_index) + 1
+
+encoded_train = [
+    [word_index[word] for word in words]
+    for words in tokenized_train
+]
+MAX_LENGTH = max(len(sequence) for sequence in encoded_train)
+
+def pad_and_encode(texts):
+    encoded = [
+        [word_index.get(word, 0) for word in tokenize(text)[:MAX_LENGTH]]
+        for text in texts
+    ]
+    return torch.tensor(
+        [sequence + [0] * (MAX_LENGTH - len(sequence)) for sequence in encoded],
+        dtype=torch.long,
+    )
+
+
+x_train_t = pad_and_encode(train_texts)
+x_test_t = pad_and_encode(test_texts)
 y_train = train_labels
-
-x_test = test_texts_vec
 y_test = test_labels
-
-x_train_t = torch.tensor(x_train.toarray(), dtype=torch.float32)
 y_train_t = torch.tensor(y_train, dtype=torch.float32).reshape(-1, 1)
-x_test_t = torch.tensor(x_test.toarray(), dtype=torch.float32)
 y_test_t = torch.tensor(y_test, dtype=torch.float32).reshape(-1, 1)
 loader = DataLoader(TensorDataset(x_train_t, y_train_t), batch_size=5, shuffle=True)
+
+def load_pretrained_embeddings(file, word_index):
+    embeddings = torch.zeros((len(word_index) + 1, 50), dtype=torch.float32)
+    with gzip.open(file, "rt", encoding="utf-8") as vector_file:
+        next(vector_file)
+        for line in vector_file:
+            word, *values = line.rstrip().split(" ")
+            if word in word_index:
+                embeddings[word_index[word]] = torch.tensor(
+                    [float(value) for value in values],
+                    dtype=torch.float32,
+                )
+    return embeddings
+
+
+pretrained_embeddings = load_pretrained_embeddings(
+    "data/glove-wiki-gigaword-50.gz",
+    word_index,
+)
+embedding_dim = pretrained_embeddings.shape[1]
 
 ################
 # Base variant #
 ################
 
 model = torch.nn.Sequential(
-    nn.Linear(5000, 100),
+    nn.Embedding.from_pretrained(
+        pretrained_embeddings,
+        freeze=True,
+        padding_idx=0,
+    ),
+    nn.Flatten(),
+    nn.Linear(MAX_LENGTH * embedding_dim, 100),
     nn.Sigmoid(),
     nn.Linear(100, 1),
     nn.Sigmoid(),
