@@ -1,0 +1,48 @@
+Training reviews: 5000, vocabulary: 10000
+Sequential(
+  (0): Embedding(10000, 32, padding_idx=0)
+  (1): Flatten(start_dim=1, end_dim=-1)
+  (2): Linear(in_features=3200, out_features=100, bias=True)
+  (3): ReLU()
+  (4): Dropout(p=0.3, inplace=False)
+  (5): Linear(in_features=100, out_features=1, bias=True)
+)
+Epoch 01/10: loss=0.6860, accuracy=0.5602
+Epoch 02/10: loss=0.4480, accuracy=0.8440
+Epoch 03/10: loss=0.2752, accuracy=0.9100
+Epoch 04/10: loss=0.1621, accuracy=0.9648
+Epoch 05/10: loss=0.0867, accuracy=0.9892
+Epoch 06/10: loss=0.0529, accuracy=0.9948
+Epoch 07/10: loss=0.0322, accuracy=0.9988
+Epoch 08/10: loss=0.0229, accuracy=0.9996
+Epoch 09/10: loss=0.0157, accuracy=0.9998
+Epoch 10/10: loss=0.0122, accuracy=1.0000
+Final train loss: 0.0061, accuracy: 1.0000
+Test loss: 1.3990, accuracy: 0.6240
+
+Training reviews: 50000, vocabulary: 10000
+Sequential(
+  (0): Embedding(10000, 32, padding_idx=0)
+  (1): Flatten(start_dim=1, end_dim=-1)
+  (2): Linear(in_features=3200, out_features=100, bias=True)
+  (3): ReLU()
+  (4): Dropout(p=0.3, inplace=False)
+  (5): Linear(in_features=100, out_features=1, bias=True)
+)
+Epoch 01/10: loss=0.5856, accuracy=0.6769
+Epoch 02/10: loss=0.3669, accuracy=0.8407
+Epoch 03/10: loss=0.2249, accuracy=0.9142
+Epoch 04/10: loss=0.1238, accuracy=0.9584
+Epoch 05/10: loss=0.0701, accuracy=0.9782
+Epoch 06/10: loss=0.0445, accuracy=0.9867
+Epoch 07/10: loss=0.0342, accuracy=0.9892
+Epoch 08/10: loss=0.0308, accuracy=0.9902
+Epoch 09/10: loss=0.0243, accuracy=0.9924
+Epoch 10/10: loss=0.0208, accuracy=0.9932
+Final train loss: 0.0046, accuracy: 0.9995
+Test loss: 0.7628, accuracy: 0.8382
+
+Summary
+Train size | Train accuracy | Test accuracy | Test loss
+      5000 |         1.0000 |        0.6240 | 1.3990
+     50000 |         0.9995 |        0.8382 | 0.7628
