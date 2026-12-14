@@ -8,7 +8,7 @@ from torch import nn
 from torch.utils.data import TensorDataset, DataLoader
 
 
-def get_labels_and_texts(file, n=5000):
+def get_labels_and_texts(file, n=500000):
     labels = []
     texts = []
     i = 0
@@ -29,6 +29,28 @@ test_labels, test_texts = get_labels_and_texts('data/test.ft.txt.bz2')
 # variable = get_labels_and_texts('data/test.ft.txt.bz2')
 # test_labels = variable[0]
 # test_texts = variable[1]
+
+
+vocab = {}
+for text in train_texts:
+    for word in text.split():
+        if word not in vocab:
+            vocab[word] = len(vocab) 
+
+max_length = 50
+x_train_tok = torch.zeros((len(train_texts), max_length), dtype=torch.long)
+x_test_tok = torch.zeros((len(test_texts), max_length), dtype=torch.long)
+
+for i, text in enumerate(train_texts):
+    tokens = [vocab.get(word,0) for word in text.split()[:max_length]]
+    x_train_tok[i, :len(tokens)] = torch.tensor(tokens)
+
+for i, text in enumerate(test_texts):
+    tokens = [vocab.get(word,0) for word in text.split()[:max_length]]
+    x_test_tok[i, :len(tokens)] = torch.tensor(tokens)
+
+
+
 
 vectorizer = CountVectorizer(max_features=5000)
 vectorizer.fit(train_texts)
