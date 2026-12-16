@@ -1,8 +1,7 @@
 import bz2
-
-import numpy as np
-from sklearn.feature_extraction.text import CountVectorizer
-from sklearn.metrics import precision_score, recall_score, f1_score
+import re   
+from collections import Counter
+import numpy as np 
 import torch
 from torch import nn
 from torch.utils.data import TensorDataset, DataLoader
@@ -22,57 +21,37 @@ def get_labels_and_texts(file, n=5000):
     return np.array(labels), texts
 
 
-train_labels, train_texts = get_labels_and_texts('data/train.ft.txt.bz2')
-test_labels, test_texts = get_labels_and_texts('data/test.ft.txt.bz2')
+train_labels, train_texts = get_labels_and_texts('data/train.ft.txt.bz2', n=5000)
+test_labels, test_texts = get_labels_and_texts('data/test.ft.txt.bz2', n=5000)
 
-# So geht's auch:
-# variable = get_labels_and_texts('data/test.ft.txt.bz2')
-# test_labels = variable[0]
-# test_texts = variable[1]
+#step 3 
 
-vectorizer = CountVectorizer(max_features=5000)
-vectorizer.fit(train_texts)
+def tokenize(text):
+    return re.findall(r"[\w']+", text.lower())
 
-train_texts_vec = vectorizer.transform(train_texts)
-test_texts_vec = vectorizer.transform(test_texts)
+train_tokens = [tokenize(text) for text in train_texts]
+test_tokens = [tokenize(text) for text in test_texts]
 
-x_train = train_texts_vec
-y_train = train_labels
+word_counts = Counter(word for words in train_tokens for word in words)
+word_index = {word: idx for idx, (word, _) in enumerate(word_counts.most_common(1000), start=1)}
+vocab_size = len(word_index) + 1
 
-x_test = test_texts_vec
-y_test = test_labels
+train_sequences = [[word_index.get[word] for word in tokens] for tokens in train_tokens]
+test_sequences = [[word_index.get(word, 0) for word in tokens] for tokens in test_tokens]
 
-x_train_t = torch.tensor(x_train.toarray(), dtype=torch.float32)
-y_train_t = torch.tensor(y_train, dtype=torch.float32).reshape(-1, 1)
-x_test_t = torch.tensor(x_test.toarray(), dtype=torch.float32)
-y_test_t = torch.tensor(y_test, dtype=torch.float32).reshape(-1, 1)
-loader = DataLoader(TensorDataset(x_train_t, y_train_t), batch_size=5, shuffle=True)
+max_length = 100
 
-################
-# Base variant #
-################
+def pad_sequences(sequences, max_length):
+    padded = []
+    for seq in sequences:
+        turncated = seq[:max_length]
+        padded_seq = turncated + [0] * (max_length - len(turncated))
+        padded.append(padded_seq)
+        return torch.tensor(padded, dtype=torch.long)
 
-model = torch.nn.Sequential(
-    nn.Linear(5000, 100),
-    nn.Sigmoid(),
-    nn.Linear(100, 1),
-    nn.Sigmoid(),
-)
+x_train = pad_sequences(train_sequences, max_length)
+y_train = torch.tensor(train_labels, dtype=torch.long)
+x_test = pad_sequences(test_sequences, max_length)
+y_test = torch.tensor(test_labels, dtype=torch.long)
 
-loss_fn = nn.BCELoss()
-optimizer = torch.optim.SGD(model.parameters(), lr=0.01)
-
-for epoch in range(25):
-    for xb, yb in loader:
-        optimizer.zero_grad()
-        loss = loss_fn(model(xb), yb)
-        loss.backward()
-        optimizer.step()
-
-model.eval()
-with torch.no_grad():
-    predictions = torch.cat([model(batch) for batch in x_test_t.split(100)])
-    y_pred = (predictions > 0.5).reshape(-1)
-
-accuracy = (y_pred == y_test_t.reshape(-1)).float().mean().item()
-print(f"Test accuracy: {accuracy:.4f}")
+loader = DataLoader(TensorDataset(x_train, y_train_), batch_size=32, shuffle=True)
