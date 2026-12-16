@@ -36,7 +36,7 @@ word_counts = Counter(word for words in train_tokens for word in words)
 word_index = {word: idx for idx, (word, _) in enumerate(word_counts.most_common(1000), start=1)}
 vocab_size = len(word_index) + 1
 
-train_sequences = [[word_index.get[word] for word in tokens] for tokens in train_tokens]
+train_sequences = [[word_index.get(word, 0) for word in tokens] for tokens in train_tokens]
 test_sequences = [[word_index.get(word, 0) for word in tokens] for tokens in test_tokens]
 
 max_length = 100
@@ -44,14 +44,47 @@ max_length = 100
 def pad_sequences(sequences, max_length):
     padded = []
     for seq in sequences:
-        turncated = seq[:max_length]
-        padded_seq = turncated + [0] * (max_length - len(turncated))
+        truncated = seq[:max_length]
+        padded_seq = truncated + [0] * (max_length - len(truncated))
         padded.append(padded_seq)
-        return torch.tensor(padded, dtype=torch.long)
+    return torch.tensor(padded, dtype=torch.long)
 
 x_train = pad_sequences(train_sequences, max_length)
 y_train = torch.tensor(train_labels, dtype=torch.long)
 x_test = pad_sequences(test_sequences, max_length)
 y_test = torch.tensor(test_labels, dtype=torch.long)
 
-loader = DataLoader(TensorDataset(x_train, y_train_), batch_size=32, shuffle=True)
+loader = DataLoader(TensorDataset(x_train, y_train), batch_size=32, shuffle=True)
+
+Embedding_dim = 50
+
+model = torch.nn.Sequential(
+    nn.Embedding(vocab_size, Embedding_dim,padding_idx=0),
+    nn.Flatten(),
+    nn.Linear(max_length * Embedding_dim, 64),
+    nn.ReLU(),
+    nn.Dropout(0.5),
+    nn.Linear(64, 1),
+    nn.Sigmoid()
+)
+
+loss_fn = nn.BCELoss()
+optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
+
+for epoch in range(10):
+    model.train()
+    for xb in loader:
+        x_batch, y_batch = xb
+        optimizer.zero_grad()
+        y_pred = model(x_batch)
+        loss = loss_fn(y_pred, y_batch.float().unsqueeze(1))
+        loss.backward()
+        optimizer.step()
+
+        model.eval()
+        with torch.no_grad():
+            predictions = torch.cat([model(batch) for batch in x_test.split(100)])
+            y_pred = (predictions > 0.5).reshape(-1)
+
+        accuracy = (y_pred == y_test.reshape(-1)).float().mean().item()
+        print(f"Epoch {epoch+1}, Accuracy: {accuracy:.4f}")
